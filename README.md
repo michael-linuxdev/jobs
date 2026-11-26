@@ -6,7 +6,7 @@ Kartenstapel. Nach rechts wischen merkt eine Stelle, nach links verwirft sie.
 ## Berufsgruppen
 
 Die Berufsgruppe wird im Filter gewählt. Unter „Berufe bearbeiten“ lassen sich Suchbegriffe und Ausschlusswörter ändern und eigene Berufe anlegen (gespeichert im Browser). Je Beruf gibt es Muss-Wörter (`include`: Titel oder Berufsbezeichnung muss eines enthalten) und Ausschlusswörter
-(`exclude`: Titel, Beruf oder Arbeitgeber); im Detailblatt lassen sich Arbeitgeber und Beruf mit einem Tipp ausschließen.
+(`exclude`: Titel, Beruf oder Arbeitgeber); im Detailblatt lassen sich Arbeitgeber und Beruf mit einem Tipp ausschließen. Unter „Arbeitgeber beobachten“ (`watch`) stehen Arbeitgeber, die je Stapel zusätzlich gezielt abgefragt werden (Parameter `arbeitgeber` und als Stichwort); ihre Stellen stehen vorn und tragen das Etikett „Beobachteter Arbeitgeber“.
 Neue Berufe entstehen über einen Assistenten mit sechs Auswahlfragen
 (`FIELDS`, `LIKES`, `LEVELS`, `TIMES`, `AVOID` im Script), ganz ohne Freitext. Die Profile und ihre Suchbegriffe stehen oben im Script von `index.html`
 (`PROFILES`): Erzieher & HEP, Social Media, Sachbearbeitung (Vertriebsinnendienst,

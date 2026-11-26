@@ -375,6 +375,8 @@ legend { padding: 0; margin-bottom: 8px; }
   const COLORS = ['#d4482b', '#b22f82', '#a26400', '#17905b', '#2563c9', '#6b4bd6', '#0e8a9a', '#59616f'];
   // Vorgaben für Berufe: Hinter jedem stecken mehrere Suchbegriffe, die einzeln abgefragt und zusammengeführt werden.
   // Nutzer können sie in der App ändern und eigene Berufe anlegen; das liegt dann im Browser-Speicher.
+  // Führungs- und Projektrollen in der IT, später ergänzt (bestehende Geräte bekommen sie einmalig nachgerüstet)
+  const IT_PLUS = ['Teamleiter IT', 'IT-Teamleiter', 'Leiter IT', 'Leiter Informationstechnik', 'IT-Manager', 'IT-Projektleiter', 'Senior IT-Administrator', 'IT-Infrastruktur'];
   const DEFAULT_PROFILES = [
     { id: 'sozial', name: 'Erzieher & HEP', color: '#d4482b', icon: 'people', exclude: [],
       terms: ['Heilerziehungspfleger', 'Erzieher', 'Pädagogische Fachkraft', 'Heilpädagoge', 'Kindheitspädagoge', 'Betreuungsfachkraft Eingliederungshilfe'] },
@@ -387,7 +389,7 @@ legend { padding: 0; margin-bottom: 8px; }
     // Die Jobsuche findet sonst auch Stellen, die den Suchbegriff nur irgendwo im Text nennen.
     { id: 'it', name: 'IT', color: '#2563c9', icon: 'screen', exclude: [],
       include: ['IT', 'EDV', 'Admin', 'System', 'Netzwerk', 'Informat', 'Security', 'Cloud', 'DevOps', 'Microsoft', 'M365', 'Infrastruktur', 'Software', 'Support', 'Helpdesk', 'Linux', 'Windows', 'Server', 'Daten', 'Data', 'Digital'],
-      terms: ['Systemadministrator', 'IT-Administrator', 'IT-Leiter', 'System Engineer', 'Security Engineer', 'IT-Sicherheit', 'Microsoft 365', 'Cloud Engineer', 'Netzwerkadministrator', 'IT-Koordinator'] },
+      terms: ['Systemadministrator', 'IT-Administrator', 'IT-Leiter', 'System Engineer', 'Security Engineer', 'IT-Sicherheit', 'Microsoft 365', 'Cloud Engineer', 'Netzwerkadministrator', 'IT-Koordinator', ...IT_PLUS] },
     // Breites Profil für den beruflichen Neustart mit handwerklicher und/oder sozialer Stärke, quer durch alle Branchen:
     // Einstiegs- und Helferstellen, Haus- und Betriebstechnik, Fahren und Logistik, Betreuung ohne Fachabschluss,
     // Anleiten (Handwerk + Soziales zugleich) und Service. Voll- und Teilzeit, Mini- und Aushilfsjobs ausgeblendet.
@@ -423,7 +425,7 @@ legend { padding: 0; margin-bottom: 8px; }
   };
 
   // ---------- Speicher (nur in diesem Browser) ----------
-  const store = { ort: 'Dresden', umkreis: '25', profil: 'sozial', profiles: null, known: null, visit: 0, prevVisit: 0, liked: {}, seen: {}, az: [], befristung: '', seit: '', ohneZeitarbeit: true, ohnePav: true, hinted: false };
+  const store = { ort: 'Dresden', umkreis: '25', profil: 'sozial', profiles: null, known: null, itPlus: false, visit: 0, prevVisit: 0, liked: {}, seen: {}, az: [], befristung: '', seit: '', ohneZeitarbeit: true, ohnePav: true, hinted: false };
   let firstStart = false;
   try { firstStart = !localStorage.getItem(KEY) && !localStorage.getItem('jobstapel.onboarded'); } catch (e) {}
   try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
@@ -433,6 +435,7 @@ legend { padding: 0; margin-bottom: 8px; }
     color: COLORS.includes(p.color) ? p.color : COLORS[0], icon: ICONSET[p.icon] ? p.icon : 'star',
     terms: cleanList(p.terms), exclude: cleanList(p.exclude), include: cleanList(p.include), minijob: !!p.minijob,
     noEmployer: cleanList(p.noEmployer), noBeruf: cleanList(p.noBeruf),       // per Tipp ausgeschlossene Arbeitgeber und Berufe
+    watch: cleanList(p.watch),                                                // beobachtete Arbeitgeber: werden zusätzlich und gezielt abgefragt
     arbeitszeit: (Array.isArray(p.arbeitszeit) ? p.arbeitszeit : []).filter(c => AZ.some(a => a[0] === c)),   // Vorgabe, solange im Filter keine Arbeitszeit gewählt ist
   });
   if (!Array.isArray(store.profiles) || !store.profiles.length) store.profiles = DEFAULT_PROFILES;
@@ -442,6 +445,12 @@ legend { padding: 0; margin-bottom: 8px; }
     for (const d of DEFAULT_PROFILES) if (!known.includes(d.id) && !store.profiles.some(x => x && x.id === d.id)) store.profiles.push(d);
   }
   store.known = DEFAULT_PROFILES.map(d => d.id);
+  // Erweiterte IT-Suchbegriffe einmalig in ein schon gespeichertes IT-Profil übernehmen
+  if (!store.itPlus) {
+    const it = store.profiles.find(x => x && x.id === 'it');
+    if (it && Array.isArray(it.terms)) for (const t of IT_PLUS) if (!it.terms.some(x => String(x).toLowerCase() === t.toLowerCase())) it.terms.push(t);
+    store.itPlus = true;
+  }
   // Vorgaben, die später Muss-Wörter bekommen haben, einmalig nachrüsten
   for (const x of store.profiles) { const d = x && DEFAULT_PROFILES.find(y => y.id === x.id); if (d && d.include && x.include === undefined) x.include = d.include; }
   store.profiles = store.profiles.map(cleanProfile);
@@ -530,8 +539,9 @@ legend { padding: 0; margin-bottom: 8px; }
       pageNo++;
       const terms = profile.terms.length ? profile.terms : [''];
       const az = profile.minijob ? ['mj'] : store.az.length ? store.az : profile.arbeitszeit;
-      const query = async term => {
+      const query = async (term, employer) => {
         const p = new URLSearchParams({ angebotsart: '1', page: String(pageNo), size: String(SIZE) });
+        if (employer) p.set('arbeitgeber', employer);
         if (store.ohneZeitarbeit) p.set('zeitarbeit', 'false');
         if (store.ohnePav) p.set('pav', 'false');
         if (az.length) p.set('arbeitszeit', az.join(';'));
@@ -546,10 +556,29 @@ legend { padding: 0; margin-bottom: 8px; }
       const results = [];
       for (let i = 0; i < terms.length && my === run; i += 6) results.push(...await Promise.allSettled(terms.slice(i, i + 6).map(query)));
       if (my !== run) return;
+      // Beobachtete Arbeitgeber: einmal je Stapel gezielt abfragen (als Arbeitgeber und als Stichwort),
+      // übernommen wird nur, was wirklich von diesem Arbeitgeber stammt. Fehler hier stören die normale Suche nicht.
+      const watched = [];
+      if (pageNo === 1 && profile.watch.length) {
+        const jobs = profile.watch.slice(0, 8).flatMap(w => [query('', w).then(r => ({ ...r, w })), query(w).then(r => ({ ...r, w }))]);
+        for (const r of await Promise.allSettled(jobs)) if (r.status === 'fulfilled') watched.push(r.value);
+        if (my !== run) return;
+      }
       const ok = results.filter(r => r.status === 'fulfilled').map(r => r.value);
       if (!ok.length) { failed = String(results[0].reason?.message || results[0].reason || 'unbekannt'); failedStatus = Number(results[0].reason?.status) || 0; pageNo--; break; }
       let full = false;
       const batch = [];
+      for (const { data, w } of watched) {
+        for (const raw of data.stellenangebote || []) {
+          const job = slim(raw, w);
+          if (!job.arbeitgeber.toLowerCase().includes(w.toLowerCase())) continue;
+          if (!job.refnr || inDeck.has(job.refnr) || store.seen[job.refnr] || store.liked[job.refnr]) continue;
+          if (!fits(job, profile)) continue;
+          job.watch = true;
+          inDeck.add(job.refnr);
+          batch.push(job);
+        }
+      }
       for (const { term, data } of ok) {
         const list = data.stellenangebote || [];
         rawTotal += list.length;
@@ -562,7 +591,7 @@ legend { padding: 0; margin-bottom: 8px; }
           batch.push(job);
         }
       }
-      batch.sort((a, b) => time(b) - time(a));
+      batch.sort((a, b) => (b.watch ? 1 : 0) - (a.watch ? 1 : 0) || time(b) - time(a));   // beobachtete Arbeitgeber zuerst
       deck.push(...batch);
       if (!full) exhausted = true;
     }
@@ -628,7 +657,8 @@ legend { padding: 0; margin-bottom: 8px; }
     c.dataset.ref = job.refnr;
     const hero = el('div', 'hero');
     const eyebrow = el('div', 'eyebrow');
-    if (job.fresh) eyebrow.append(el('span', 'new', 'Neu seit letztem Besuch'));
+    if (job.watch) eyebrow.append(el('span', 'new', 'Beobachteter Arbeitgeber'));
+    else if (job.fresh) eyebrow.append(el('span', 'new', 'Neu seit letztem Besuch'));
     else if (isNew(job.aktuelleVeroeffentlichungsdatum)) eyebrow.append(el('span', 'new', 'Neu'));
     const term = el('span');
     term.append(icon(pic(profile)), document.createTextNode(job.term || profile.name));
@@ -1575,7 +1605,7 @@ legend { padding: 0; margin-bottom: 8px; }
 
   function openProfileEdit(p) {
     const isNew = !p;
-    const d = p || { name: '', color: COLORS[PROFILES.length % COLORS.length], icon: 'star', terms: [], exclude: [], include: [], noEmployer: [], noBeruf: [], minijob: false, arbeitszeit: [] };
+    const d = p || { name: '', color: COLORS[PROFILES.length % COLORS.length], icon: 'star', terms: [], exclude: [], include: [], noEmployer: [], noBeruf: [], watch: [], minijob: false, arbeitszeit: [] };
     const form = el('form');
     let n = 0;
     const field = (text, node, id) => { const l = el('label', null, text); node.id = id; l.htmlFor = id; l.append(node); return l; };
@@ -1583,6 +1613,7 @@ legend { padding: 0; margin-bottom: 8px; }
     const terms = el('textarea'); terms.rows = 5; terms.value = d.terms.join('\n'); terms.placeholder = 'Ein Suchbegriff pro Zeile, z. B.\nBuchhalter\nFinanzbuchhalter\nLohnbuchhalter';
     const incl = el('textarea'); incl.rows = 3; incl.value = d.include.join('\n'); incl.placeholder = 'Leer = alle Treffer zeigen. Ein Wort pro Zeile, z. B.\nBuchhalt\nFinanz';
     const excl = el('textarea'); excl.rows = 3; excl.value = d.exclude.join('\n'); excl.placeholder = 'Ein Wort pro Zeile, z. B.\nAusbildung\nPraktikum';
+    const watch = el('textarea'); watch.rows = 2; watch.value = d.watch.join('\n'); watch.placeholder = 'Ein Arbeitgeber pro Zeile, z. B.\nLandratsamt Sächsische Schweiz';
     const swatches = (legend, items, current, cls) => {
       const fs = el('fieldset'); fs.append(el('legend', null, legend));
       const inputs = items.map(([value, node, color]) => {
@@ -1602,11 +1633,14 @@ legend { padding: 0; margin-bottom: 8px; }
     form.append(field('Name', name, 'pe-name'), field('Suchbegriffe', terms, 'pe-terms'),
       el('p', 'small', 'Jeder Begriff wird einzeln gesucht, die Treffer werden zusammengeführt. Ohne Begriffe erscheinen alle Stellen im Umkreis.'),
       field('Nur zeigen, wenn Titel oder Beruf eines dieser Wörter enthält', incl, 'pe-incl'),
-      field('Ausblenden, wenn Titel, Beruf oder Arbeitgeber eines dieser Wörter enthält', excl, 'pe-excl'), colorSet, iconSet, mjSet, row);
+      field('Ausblenden, wenn Titel, Beruf oder Arbeitgeber eines dieser Wörter enthält', excl, 'pe-excl'),
+      field('Arbeitgeber beobachten', watch, 'pe-watch'),
+      el('p', 'small', 'Stellen dieser Arbeitgeber werden zusätzlich gezielt gesucht und stehen im Stapel ganz vorn. Es reicht ein Teil des Namens. Gefunden wird nur, was der Arbeitgeber bei der Arbeitsagentur meldet.'),
+      colorSet, iconSet, mjSet, row);
     form.addEventListener('submit', e => {
       e.preventDefault();
       const lines = t => t.value.split(/[\n,;]+/);
-      const next = cleanProfile({ id: p ? p.id : '', name: name.value.trim(), color: (colorBoxes.find(c => c.checked) || {}).value, icon: (iconBoxes.find(c => c.checked) || {}).value, terms: lines(terms), exclude: lines(excl), include: lines(incl), noEmployer: d.noEmployer, noBeruf: d.noBeruf, minijob: mj.checked, arbeitszeit: d.arbeitszeit });
+      const next = cleanProfile({ id: p ? p.id : '', name: name.value.trim(), color: (colorBoxes.find(c => c.checked) || {}).value, icon: (iconBoxes.find(c => c.checked) || {}).value, terms: lines(terms), exclude: lines(excl), include: lines(incl), noEmployer: d.noEmployer, noBeruf: d.noBeruf, watch: lines(watch), minijob: mj.checked, arbeitszeit: d.arbeitszeit });
       if (p) Object.assign(p, next); else PROFILES.push(next);
       profile = p || next; store.profil = profile.id;
       save(); closeSheet(); renderChrome(); resetDeck();
