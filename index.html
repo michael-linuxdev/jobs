@@ -390,6 +390,11 @@ legend { padding: 0; margin-bottom: 8px; }
     { id: 'it', name: 'IT', color: '#2563c9', icon: 'screen', exclude: [],
       include: ['IT', 'EDV', 'Admin', 'System', 'Netzwerk', 'Informat', 'Security', 'Cloud', 'DevOps', 'Microsoft', 'M365', 'Infrastruktur', 'Software', 'Support', 'Helpdesk', 'Linux', 'Windows', 'Server', 'Daten', 'Data', 'Digital'],
       terms: ['Systemadministrator', 'IT-Administrator', 'IT-Leiter', 'System Engineer', 'Security Engineer', 'IT-Sicherheit', 'Microsoft 365', 'Cloud Engineer', 'Netzwerkadministrator', 'IT-Koordinator', ...IT_PLUS] },
+    // remote: bundesweit suchen (Ort und Umkreis aus dem Filter gelten hier nicht) und nur Stellen mit Homeoffice.
+    { id: 'itremote', name: 'IT remote', color: '#6b4bd6', icon: 'screen', remote: true,
+      exclude: ['Werkstudent', 'Praktik', 'Ausbildung', 'Duales Studium', 'Trainee'],
+      include: ['IT', 'M365', '365', 'Microsoft', 'Entra', 'Intune', 'Endpoint', 'Azure', 'Cloud', 'Admin', 'System', 'Security', 'Identity', 'Workplace', 'Client', 'Infrastruktur', 'Infrastructure'],
+      terms: ['Microsoft 365 Engineer', 'Microsoft 365 Administrator', 'M365', 'Intune', 'Entra ID', 'Endpoint Engineer', 'Modern Workplace', 'Identity Access Management', 'System Engineer Microsoft', 'Cloud Engineer Azure', 'IT-Security Engineer', 'Systemadministrator remote'] },
     // Breites Profil für den beruflichen Neustart mit handwerklicher und/oder sozialer Stärke, quer durch alle Branchen:
     // Einstiegs- und Helferstellen, Haus- und Betriebstechnik, Fahren und Logistik, Betreuung ohne Fachabschluss,
     // Anleiten (Handwerk + Soziales zugleich) und Service. Voll- und Teilzeit, Mini- und Aushilfsjobs ausgeblendet.
@@ -433,7 +438,7 @@ legend { padding: 0; margin-bottom: 8px; }
   const cleanProfile = p => ({
     id: String(p.id || 'p' + Date.now().toString(36)), name: String(p.name || 'Beruf').slice(0, 40),
     color: COLORS.includes(p.color) ? p.color : COLORS[0], icon: ICONSET[p.icon] ? p.icon : 'star',
-    terms: cleanList(p.terms), exclude: cleanList(p.exclude), include: cleanList(p.include), minijob: !!p.minijob,
+    terms: cleanList(p.terms), exclude: cleanList(p.exclude), include: cleanList(p.include), minijob: !!p.minijob, remote: !!p.remote,
     noEmployer: cleanList(p.noEmployer), noBeruf: cleanList(p.noBeruf),       // per Tipp ausgeschlossene Arbeitgeber und Berufe
     watch: cleanList(p.watch),                                                // beobachtete Arbeitgeber: werden zusätzlich und gezielt abgefragt
     arbeitszeit: (Array.isArray(p.arbeitszeit) ? p.arbeitszeit : []).filter(c => AZ.some(a => a[0] === c)),   // Vorgabe, solange im Filter keine Arbeitszeit gewählt ist
@@ -538,7 +543,7 @@ legend { padding: 0; margin-bottom: 8px; }
     while (my === run && !exhausted && deck.length < 6 && tries++ < 4) {
       pageNo++;
       const terms = profile.terms.length ? profile.terms : [''];
-      const az = profile.minijob ? ['mj'] : store.az.length ? store.az : profile.arbeitszeit;
+      const az = profile.remote ? ['ho'] : profile.minijob ? ['mj'] : store.az.length ? store.az : profile.arbeitszeit;
       const query = async (term, employer) => {
         const p = new URLSearchParams({ angebotsart: '1', page: String(pageNo), size: String(SIZE) });
         if (employer) p.set('arbeitgeber', employer);
@@ -548,7 +553,7 @@ legend { padding: 0; margin-bottom: 8px; }
         if (store.befristung) p.set('befristung', store.befristung);
         if (store.seit) p.set('veroeffentlichtseit', store.seit);
         if (term) p.set('was', term);
-        if (store.ort.trim()) { p.set('wo', store.ort.trim()); p.set('umkreis', store.umkreis); }
+        if (store.ort.trim() && !profile.remote) { p.set('wo', store.ort.trim()); p.set('umkreis', store.umkreis); }
         const data = await (await api('api/jobs?' + p)).json();
         return { term, data };
       };
@@ -638,7 +643,7 @@ legend { padding: 0; margin-bottom: 8px; }
     $('saved-count').textContent = String(liked);
     $('saved-count').hidden = liked === 0;
     const ort = store.ort.trim();
-    const parts = ort ? [ort, store.umkreis === '0' ? 'nur dort' : store.umkreis + ' km'] : ['Deutschlandweit'];
+    const parts = profile.remote ? ['Bundesweit', 'Homeoffice'] : ort ? [ort, store.umkreis === '0' ? 'nur dort' : store.umkreis + ' km'] : ['Deutschlandweit'];
     if (deck.length) parts.push(`${deck.length}${exhausted ? '' : '+'} offene Stellen`);
     const fresh = deck.filter(j => j.fresh).length;
     if (fresh) parts.push(`${fresh} neu seit letztem Besuch`);
@@ -729,7 +734,7 @@ legend { padding: 0; margin-bottom: 8px; }
     }
     if (loading) { d.replaceChildren(state('Stellen werden geladen', `Einen Moment, die Jobsuche für ${profile.name} läuft.`)); return; }
     // Die Jobsuche kennt kleine Ortsteile oft nicht: Dann kommt gar nichts zurück (oder ein Fehler 400).
-    const ort = store.ort.trim();
+    const ort = profile.remote ? '' : store.ort.trim();
     if (ort && ((failed && failedStatus === 400) || (!failed && rawTotal === 0))) {
       d.replaceChildren(state(`Nichts gefunden für „${ort}“`,
         'Kleine Ortsteile kennt die Jobsuche oft nicht. Trag die Postleitzahl oder die nächste größere Gemeinde ein. Stimmt der Ort, hilft ein größerer Umkreis.',
@@ -1402,7 +1407,7 @@ legend { padding: 0; margin-bottom: 8px; }
       li.style.setProperty('--c', p.color);
       const bar = el('span', 'bar'); bar.append(icon(pic(p)));
       const main = el('button', 'main'); main.type = 'button';
-      const info = p.terms.length ? `${p.terms.length} Suchbegriffe` : (p.minijob ? 'alle Minijobs' : 'alle Stellen');
+      const info = (p.terms.length ? `${p.terms.length} Suchbegriffe` : (p.minijob ? 'alle Minijobs' : 'alle Stellen')) + (p.remote ? ' · bundesweit, Homeoffice' : '');
       main.append(el('h3', null, p.name), el('span', 'sub', info + (p.exclude.length ? ` · ${p.exclude.length} Ausschlusswörter` : '')));
       main.addEventListener('click', () => openProfileEdit(p));
       li.append(bar, main);
@@ -1605,7 +1610,7 @@ legend { padding: 0; margin-bottom: 8px; }
 
   function openProfileEdit(p) {
     const isNew = !p;
-    const d = p || { name: '', color: COLORS[PROFILES.length % COLORS.length], icon: 'star', terms: [], exclude: [], include: [], noEmployer: [], noBeruf: [], watch: [], minijob: false, arbeitszeit: [] };
+    const d = p || { name: '', color: COLORS[PROFILES.length % COLORS.length], icon: 'star', terms: [], exclude: [], include: [], noEmployer: [], noBeruf: [], watch: [], minijob: false, remote: false, arbeitszeit: [] };
     const form = el('form');
     let n = 0;
     const field = (text, node, id) => { const l = el('label', null, text); node.id = id; l.htmlFor = id; l.append(node); return l; };
@@ -1627,7 +1632,8 @@ legend { padding: 0; margin-bottom: 8px; }
     const [colorSet, colorBoxes] = swatches('Farbe', COLORS.map(c => { const dot = el('span', 'dot'); dot.style.background = c; const t = el('span', 'sr', 'Farbe ' + c); dot.append(t); return [c, dot, c]; }), d.color, 'sw');
     const [iconSet, iconBoxes] = swatches('Symbol', Object.keys(ICONSET).map(k => { const g = icon(ICONSET[k]); const w = el('span'); w.append(g, el('span', 'sr', k)); return [k, w]; }), d.icon, 'ic');
     const mjL = el('label', 'pick'); const mj = el('input'); mj.type = 'checkbox'; mj.checked = d.minijob; mj.id = 'pe-' + (++n); mjL.htmlFor = mj.id; mjL.append(mj, document.createTextNode('Nur Minijobs'));
-    const mjSet = el('fieldset'); mjSet.append(mjL);
+    const rmL = el('label', 'pick'); const rm = el('input'); rm.type = 'checkbox'; rm.checked = d.remote; rm.id = 'pe-' + (++n); rmL.htmlFor = rm.id; rmL.append(rm, document.createTextNode('Bundesweit, nur mit Homeoffice'));
+    const mjSet = el('fieldset'); mjSet.append(mjL, rmL);
     const ok = button(isNew ? 'Beruf anlegen' : 'Speichern', () => {}, true); ok.type = 'submit';
     const row = el('div', 'links'); row.append(ok, button('Abbrechen', openProfiles));
     form.append(field('Name', name, 'pe-name'), field('Suchbegriffe', terms, 'pe-terms'),
@@ -1640,7 +1646,7 @@ legend { padding: 0; margin-bottom: 8px; }
     form.addEventListener('submit', e => {
       e.preventDefault();
       const lines = t => t.value.split(/[\n,;]+/);
-      const next = cleanProfile({ id: p ? p.id : '', name: name.value.trim(), color: (colorBoxes.find(c => c.checked) || {}).value, icon: (iconBoxes.find(c => c.checked) || {}).value, terms: lines(terms), exclude: lines(excl), include: lines(incl), noEmployer: d.noEmployer, noBeruf: d.noBeruf, watch: lines(watch), minijob: mj.checked, arbeitszeit: d.arbeitszeit });
+      const next = cleanProfile({ id: p ? p.id : '', name: name.value.trim(), color: (colorBoxes.find(c => c.checked) || {}).value, icon: (iconBoxes.find(c => c.checked) || {}).value, terms: lines(terms), exclude: lines(excl), include: lines(incl), noEmployer: d.noEmployer, noBeruf: d.noBeruf, watch: lines(watch), minijob: mj.checked, remote: rm.checked, arbeitszeit: d.arbeitszeit });
       if (p) Object.assign(p, next); else PROFILES.push(next);
       profile = p || next; store.profil = profile.id;
       save(); closeSheet(); renderChrome(); resetDeck();

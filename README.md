@@ -10,7 +10,7 @@ Die Berufsgruppe wird im Filter gewählt. Unter „Berufe bearbeiten“ lassen s
 Neue Berufe entstehen über einen Assistenten mit sechs Auswahlfragen
 (`FIELDS`, `LIKES`, `LEVELS`, `TIMES`, `AVOID` im Script), ganz ohne Freitext. Die Profile und ihre Suchbegriffe stehen oben im Script von `index.html`
 (`PROFILES`): Erzieher & HEP, Social Media, Sachbearbeitung (Vertriebsinnendienst,
-Verlag, Journalismus), Nebenjobs (Minijobs), IT und „Neustart 50+“ (breites Profil für den Umstieg mit
+Verlag, Journalismus), Nebenjobs (Minijobs), IT, „IT remote“ (`remote: true`: bundesweit, nur Stellen mit Homeoffice; Ort und Umkreis aus dem Filter gelten dort nicht) und „Neustart 50+“ (breites Profil für den Umstieg mit
 handwerklicher oder sozialer Stärke: 34 Suchbegriffe quer durch die Branchen, Voll- und Teilzeit). Jeder Suchbegriff wird einzeln
 abgefragt, die Treffer werden zusammengeführt und nach Datum sortiert.
 
